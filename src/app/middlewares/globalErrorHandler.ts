@@ -42,6 +42,14 @@ export const globalErrorHandler = async (
     statusCode = simplifiedError.statusCode;
     message = simplifiedError.message;
     errorSources = simplifiedError.errorSources as TErrorSources[];
+  } else if (err.name === 'TokenExpiredError') {
+    statusCode = 401;
+    message = 'Token has expired, please log in again';
+    errorSources = [{ path: '', message: 'Token has expired' }];
+  } else if (err.name === 'JsonWebTokenError') {
+    statusCode = 401;
+    message = 'Invalid token, please log in again';
+    errorSources = [{ path: '', message: 'Invalid token' }];
   } else if (err instanceof AppError) {
     statusCode = err.statusCode;
     message = err.message;

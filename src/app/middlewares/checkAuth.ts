@@ -23,10 +23,18 @@ export const checkAuth = (...authRole: string[]) => async (req: Request, res: Re
       if (!accessToken) {
         throw new AppError(StatusCodes.FORBIDDEN, 'No Token Received');
       }
-      const decodedToken = verifyToken(
-        accessToken,
-        envVars.JWT_ACCESS_SECRET
-      ) as JwtPayload;
+      let decodedToken: JwtPayload;
+      try {
+        decodedToken = verifyToken(
+          accessToken,
+          envVars.JWT_ACCESS_SECRET
+        ) as JwtPayload;
+      } catch (jwtErr: any) {
+        if (jwtErr?.name === 'TokenExpiredError') {
+          throw new AppError(StatusCodes.UNAUTHORIZED, 'Token has expired, please log in again');
+        }
+        throw new AppError(StatusCodes.UNAUTHORIZED, 'Invalid token, authorization denied');
+      }
 
       const isUserExist = await UserModel.findById(decodedToken.userId);
 
@@ -47,6 +55,9 @@ export const checkAuth = (...authRole: string[]) => async (req: Request, res: Re
         throw new AppError(StatusCodes.BAD_REQUEST, 'User is deleted');
       }
       if (!authRole.includes(isUserExist.role)) {
+        console.error(
+          `[Auth 403] ${req.method} ${req.originalUrl} - User role: '${isUserExist.role}', Allowed roles: [${authRole.join(', ')}]`
+        );
         throw new AppError(403, 'You are not permitted to view this route!!!');
       }
 

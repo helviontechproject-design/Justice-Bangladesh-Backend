@@ -56,10 +56,19 @@ export interface IPlatformSettings {
 
   // Home Page Cards - Dynamic Images for Flutter App
   homePageCards?: {
-    instantConsultationCard: {
+    videoConsultationCard?: {
       image: string; // Image URL from Cloudinary
     };
-    popularSpecialistCard: {
+    audioConsultationCard?: {
+      image: string; // Image URL from Cloudinary
+    };
+    chatConsultationCard?: {
+      image: string; // Image URL from Cloudinary
+    };
+    instantConsultationCard?: {
+      image: string; // Image URL from Cloudinary
+    };
+    popularSpecialistCard?: {
       image: string; // Image URL from Cloudinary
     };
   };

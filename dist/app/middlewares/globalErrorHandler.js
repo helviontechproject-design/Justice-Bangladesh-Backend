@@ -48,6 +48,16 @@ const globalErrorHandler = (err, req, res, next) => __awaiter(void 0, void 0, vo
         message = simplifiedError.message;
         errorSources = simplifiedError.errorSources;
     }
+    else if (err.name === 'TokenExpiredError') {
+        statusCode = 401;
+        message = 'Token has expired, please log in again';
+        errorSources = [{ path: '', message: 'Token has expired' }];
+    }
+    else if (err.name === 'JsonWebTokenError') {
+        statusCode = 401;
+        message = 'Invalid token, please log in again';
+        errorSources = [{ path: '', message: 'Invalid token' }];
+    }
     else if (err instanceof AppError_1.default) {
         statusCode = err.statusCode;
         message = err.message;

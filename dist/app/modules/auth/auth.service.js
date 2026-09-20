@@ -391,29 +391,42 @@ const userLogin = (payload) => __awaiter(void 0, void 0, void 0, function* () {
     }
     // Auto-create client account if not exists
     if (!user) {
-        const session = yield mongoose_1.default.startSession();
-        session.startTransaction();
+        let session = null;
+        try {
+            if (process.env.NODE_ENV === 'production') {
+                session = yield mongoose_1.default.startSession();
+                session.startTransaction();
+            }
+        }
+        catch (error) {
+            console.warn('⚠️  Transactions not supported (running in standalone mode)');
+            session = null;
+        }
         try {
             const created = yield user_model_1.UserModel.create([{
                     phoneNo: { value: phone },
                     role: user_interface_1.ERole.CLIENT,
                     isVerified: !OTP_ENABLED,
                     isActive: user_interface_1.EIsActive.ACTIVE,
-                }], { session });
+                }], session ? { session } : {});
             const userId = created[0]._id;
             const clientProfile = yield client_model_1.ClientProfileModel.create([{
                     userId,
                     profileInfo: { phone },
                     gender: 'MALE',
-                }], { session });
-            yield user_model_1.UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, { session });
-            yield session.commitTransaction();
-            session.endSession();
+                }], session ? { session } : {});
+            yield user_model_1.UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, session ? { session } : {});
+            if (session) {
+                yield session.commitTransaction();
+                session.endSession();
+            }
             user = yield user_model_1.UserModel.findById(userId);
         }
         catch (err) {
-            yield session.abortTransaction();
-            session.endSession();
+            if (session) {
+                yield session.abortTransaction();
+                session.endSession();
+            }
             throw new AppError_1.default(http_status_codes_1.StatusCodes.INTERNAL_SERVER_ERROR, `${err}`);
         }
     }
@@ -569,29 +582,42 @@ const firebasePhoneLogin = (payload) => __awaiter(void 0, void 0, void 0, functi
     let user = yield user_model_1.UserModel.findOne({ 'phoneNo.value': phone });
     // 3. Auto-create client if first login
     if (!user) {
-        const session = yield mongoose_1.default.startSession();
-        session.startTransaction();
+        let session = null;
+        try {
+            if (process.env.NODE_ENV === 'production') {
+                session = yield mongoose_1.default.startSession();
+                session.startTransaction();
+            }
+        }
+        catch (error) {
+            console.warn('⚠️  Transactions not supported (running in standalone mode)');
+            session = null;
+        }
         try {
             const created = yield user_model_1.UserModel.create([{
                     phoneNo: { value: phone, isVerified: true },
                     role: user_interface_1.ERole.CLIENT,
                     isVerified: true,
                     isActive: user_interface_1.EIsActive.ACTIVE,
-                }], { session });
+                }], session ? { session } : {});
             const userId = created[0]._id;
             const clientProfile = yield client_model_1.ClientProfileModel.create([{
                     userId,
                     profileInfo: { phone },
                     gender: 'MALE',
-                }], { session });
-            yield user_model_1.UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, { session });
-            yield session.commitTransaction();
-            session.endSession();
+                }], session ? { session } : {});
+            yield user_model_1.UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, session ? { session } : {});
+            if (session) {
+                yield session.commitTransaction();
+                session.endSession();
+            }
             user = yield user_model_1.UserModel.findById(userId);
         }
         catch (err) {
-            yield session.abortTransaction();
-            session.endSession();
+            if (session) {
+                yield session.abortTransaction();
+                session.endSession();
+            }
             throw new AppError_1.default(http_status_codes_1.StatusCodes.INTERNAL_SERVER_ERROR, `${err}`);
         }
     }
@@ -680,8 +706,17 @@ function googleMobileLogin(payload) {
         }
         if (!user) {
             // 3. Create new client account
-            const session = yield mongoose_1.default.startSession();
-            session.startTransaction();
+            let session = null;
+            try {
+                if (process.env.NODE_ENV === 'production') {
+                    session = yield mongoose_1.default.startSession();
+                    session.startTransaction();
+                }
+            }
+            catch (error) {
+                console.warn('⚠️  Transactions not supported (running in standalone mode)');
+                session = null;
+            }
             try {
                 const created = yield user_model_1.UserModel.create([{
                         email: payload.email,
@@ -690,7 +725,7 @@ function googleMobileLogin(payload) {
                         isVerified: true,
                         isActive: user_interface_1.EIsActive.ACTIVE,
                         auths: [{ provider: 'google', providerId: payload.googleId }],
-                    }], { session });
+                    }], session ? { session } : {});
                 const userId = created[0]._id;
                 const clientProfile = yield client_model_1.ClientProfileModel.create([{
                         userId,
@@ -699,15 +734,19 @@ function googleMobileLogin(payload) {
                             last_name: (_e = (_d = payload.name) === null || _d === void 0 ? void 0 : _d.split(' ').slice(1).join(' ')) !== null && _e !== void 0 ? _e : '',
                             email: payload.email,
                         },
-                    }], { session });
-                yield user_model_1.UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, { session });
-                yield session.commitTransaction();
-                session.endSession();
+                    }], session ? { session } : {});
+                yield user_model_1.UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, session ? { session } : {});
+                if (session) {
+                    yield session.commitTransaction();
+                    session.endSession();
+                }
                 user = yield user_model_1.UserModel.findById(userId);
             }
             catch (err) {
-                yield session.abortTransaction();
-                session.endSession();
+                if (session) {
+                    yield session.abortTransaction();
+                    session.endSession();
+                }
                 throw new AppError_1.default(http_status_codes_1.StatusCodes.INTERNAL_SERVER_ERROR, `${err}`);
             }
         }

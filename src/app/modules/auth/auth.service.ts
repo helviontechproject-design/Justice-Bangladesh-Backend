@@ -463,29 +463,51 @@ export const userLogin = async (payload: { phone: string }) => {
 
   // Auto-create client account if not exists
   if (!user) {
-    const session = await mongoose.startSession();
-    session.startTransaction();
+    let session: mongoose.ClientSession | null = null;
     try {
-      const created = await UserModel.create([{
-        phoneNo: { value: phone },
-        role: ERole.CLIENT,
-        isVerified: !OTP_ENABLED,
-        isActive: EIsActive.ACTIVE,
-      }], { session });
+      if (process.env.NODE_ENV === 'production') {
+        session = await mongoose.startSession();
+        session.startTransaction();
+      }
+    } catch (error) {
+      console.warn('⚠️  Transactions not supported (running in standalone mode)');
+      session = null;
+    }
+
+    try {
+      const created = await UserModel.create(
+        [{
+          phoneNo: { value: phone },
+          role: ERole.CLIENT,
+          isVerified: !OTP_ENABLED,
+          isActive: EIsActive.ACTIVE,
+        }],
+        session ? { session } : {},
+      );
       const userId = created[0]._id;
-      const clientProfile = await ClientProfileModel.create([{
+      const clientProfile = await ClientProfileModel.create(
+        [{
+          userId,
+          profileInfo: { phone },
+          gender: 'MALE',
+        }],
+        session ? { session } : {},
+      );
+      await UserModel.findByIdAndUpdate(
         userId,
-        profileInfo: { phone },
-        gender: 'MALE',
-      }], { session });
-      await UserModel.findByIdAndUpdate(userId,
-        { client: clientProfile[0]._id }, { session });
-      await session.commitTransaction();
-      session.endSession();
+        { client: clientProfile[0]._id },
+        session ? { session } : {},
+      );
+      if (session) {
+        await session.commitTransaction();
+        session.endSession();
+      }
       user = await UserModel.findById(userId);
     } catch (err) {
-      await session.abortTransaction();
-      session.endSession();
+      if (session) {
+        await session.abortTransaction();
+        session.endSession();
+      }
       throw new AppError(StatusCodes.INTERNAL_SERVER_ERROR, `${err}`);
     }
   }
@@ -666,28 +688,51 @@ export const firebasePhoneLogin = async (payload: { idToken: string; phone: stri
 
   // 3. Auto-create client if first login
   if (!user) {
-    const session = await mongoose.startSession();
-    session.startTransaction();
+    let session: mongoose.ClientSession | null = null;
     try {
-      const created = await UserModel.create([{
-        phoneNo: { value: phone, isVerified: true },
-        role: ERole.CLIENT,
-        isVerified: true,
-        isActive: EIsActive.ACTIVE,
-      }], { session });
+      if (process.env.NODE_ENV === 'production') {
+        session = await mongoose.startSession();
+        session.startTransaction();
+      }
+    } catch (error) {
+      console.warn('⚠️  Transactions not supported (running in standalone mode)');
+      session = null;
+    }
+
+    try {
+      const created = await UserModel.create(
+        [{
+          phoneNo: { value: phone, isVerified: true },
+          role: ERole.CLIENT,
+          isVerified: true,
+          isActive: EIsActive.ACTIVE,
+        }],
+        session ? { session } : {},
+      );
       const userId = created[0]._id;
-      const clientProfile = await ClientProfileModel.create([{
+      const clientProfile = await ClientProfileModel.create(
+        [{
+          userId,
+          profileInfo: { phone },
+          gender: 'MALE',
+        }],
+        session ? { session } : {},
+      );
+      await UserModel.findByIdAndUpdate(
         userId,
-        profileInfo: { phone },
-        gender: 'MALE',
-      }], { session });
-      await UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, { session });
-      await session.commitTransaction();
-      session.endSession();
+        { client: clientProfile[0]._id },
+        session ? { session } : {},
+      );
+      if (session) {
+        await session.commitTransaction();
+        session.endSession();
+      }
       user = await UserModel.findById(userId);
     } catch (err) {
-      await session.abortTransaction();
-      session.endSession();
+      if (session) {
+        await session.abortTransaction();
+        session.endSession();
+      }
       throw new AppError(StatusCodes.INTERNAL_SERVER_ERROR, `${err}`);
     }
   }
@@ -787,33 +832,56 @@ async function googleMobileLogin(payload: { email: string; name?: string; photo?
 
   if (!user) {
     // 3. Create new client account
-    const session = await mongoose.startSession();
-    session.startTransaction();
+    let session: mongoose.ClientSession | null = null;
     try {
-      const created = await UserModel.create([{
-        email: payload.email,
-        profilePhoto: payload.photo,
-        role: ERole.CLIENT,
-        isVerified: true,
-        isActive: EIsActive.ACTIVE,
-        auths: [{ provider: 'google', providerId: payload.googleId }],
-      }], { session });
-      const userId = created[0]._id;
-      const clientProfile = await ClientProfileModel.create([{
-        userId,
-        profileInfo: {
-          fast_name: payload.name?.split(' ')[0] ?? '',
-          last_name: payload.name?.split(' ').slice(1).join(' ') ?? '',
+      if (process.env.NODE_ENV === 'production') {
+        session = await mongoose.startSession();
+        session.startTransaction();
+      }
+    } catch (error) {
+      console.warn('⚠️  Transactions not supported (running in standalone mode)');
+      session = null;
+    }
+
+    try {
+      const created = await UserModel.create(
+        [{
           email: payload.email,
-        },
-      }], { session });
-      await UserModel.findByIdAndUpdate(userId, { client: clientProfile[0]._id }, { session });
-      await session.commitTransaction();
-      session.endSession();
+          profilePhoto: payload.photo,
+          role: ERole.CLIENT,
+          isVerified: true,
+          isActive: EIsActive.ACTIVE,
+          auths: [{ provider: 'google', providerId: payload.googleId }],
+        }],
+        session ? { session } : {},
+      );
+      const userId = created[0]._id;
+      const clientProfile = await ClientProfileModel.create(
+        [{
+          userId,
+          profileInfo: {
+            fast_name: payload.name?.split(' ')[0] ?? '',
+            last_name: payload.name?.split(' ').slice(1).join(' ') ?? '',
+            email: payload.email,
+          },
+        }],
+        session ? { session } : {},
+      );
+      await UserModel.findByIdAndUpdate(
+        userId,
+        { client: clientProfile[0]._id },
+        session ? { session } : {},
+      );
+      if (session) {
+        await session.commitTransaction();
+        session.endSession();
+      }
       user = await UserModel.findById(userId);
     } catch (err) {
-      await session.abortTransaction();
-      session.endSession();
+      if (session) {
+        await session.abortTransaction();
+        session.endSession();
+      }
       throw new AppError(StatusCodes.INTERNAL_SERVER_ERROR, `${err}`);
     }
   } else {

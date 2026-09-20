@@ -33,7 +33,16 @@ const checkAuth = (...authRole) => (req, res, next) => __awaiter(void 0, void 0,
         if (!accessToken) {
             throw new AppError_1.default(http_status_codes_1.StatusCodes.FORBIDDEN, 'No Token Received');
         }
-        const decodedToken = (0, jwt_1.verifyToken)(accessToken, env_1.envVars.JWT_ACCESS_SECRET);
+        let decodedToken;
+        try {
+            decodedToken = (0, jwt_1.verifyToken)(accessToken, env_1.envVars.JWT_ACCESS_SECRET);
+        }
+        catch (jwtErr) {
+            if ((jwtErr === null || jwtErr === void 0 ? void 0 : jwtErr.name) === 'TokenExpiredError') {
+                throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'Token has expired, please log in again');
+            }
+            throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'Invalid token, authorization denied');
+        }
         const isUserExist = yield user_model_1.UserModel.findById(decodedToken.userId);
         if (!isUserExist) {
             console.error('[Auth] User not found for ID:', decodedToken.userId);
@@ -47,6 +56,7 @@ const checkAuth = (...authRole) => (req, res, next) => __awaiter(void 0, void 0,
             throw new AppError_1.default(http_status_codes_1.StatusCodes.BAD_REQUEST, 'User is deleted');
         }
         if (!authRole.includes(isUserExist.role)) {
+            console.error(`[Auth 403] ${req.method} ${req.originalUrl} - User role: '${isUserExist.role}', Allowed roles: [${authRole.join(', ')}]`);
             throw new AppError_1.default(403, 'You are not permitted to view this route!!!');
         }
         req.user = decodedToken;

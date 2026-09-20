@@ -144,6 +144,27 @@ const platformSettingsSchema = new mongoose_1.Schema({
     },
     // Home Page Cards - Dynamic Images for Flutter App
     homePageCards: {
+        videoConsultationCard: {
+            image: {
+                type: String,
+                default: '',
+                description: 'Cloudinary image URL for Video Consultation card',
+            },
+        },
+        audioConsultationCard: {
+            image: {
+                type: String,
+                default: '',
+                description: 'Cloudinary image URL for Audio Consultation card',
+            },
+        },
+        chatConsultationCard: {
+            image: {
+                type: String,
+                default: '',
+                description: 'Cloudinary image URL for Chat Consultation card',
+            },
+        },
         instantConsultationCard: {
             image: {
                 type: String,
