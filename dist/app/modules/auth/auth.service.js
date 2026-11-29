@@ -574,6 +574,9 @@ const firebasePhoneLogin = (payload) => __awaiter(void 0, void 0, void 0, functi
         throw new AppError_1.default(http_status_codes_1.StatusCodes.BAD_REQUEST, 'Phone Number Not Found');
     }
     // 1. Verify the Firebase ID token — throws if invalid/expired
+    if (firebase_1.admin.apps.length === 0) {
+        throw new AppError_1.default(http_status_codes_1.StatusCodes.SERVICE_UNAVAILABLE, 'Firebase Admin is not configured on the server.');
+    }
     const decoded = yield firebase_1.admin.auth().verifyIdToken(payload.idToken);
     if (!decoded.phone_number && !decoded.uid) {
         throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'Invalid Firebase token');

@@ -678,6 +678,9 @@ export const firebasePhoneLogin = async (payload: { idToken: string; phone: stri
   }
 
   // 1. Verify the Firebase ID token — throws if invalid/expired
+  if (admin.apps.length === 0) {
+    throw new AppError(StatusCodes.SERVICE_UNAVAILABLE, 'Firebase Admin is not configured on the server.');
+  }
   const decoded = await admin.auth().verifyIdToken(payload.idToken);
   if (!decoded.phone_number && !decoded.uid) {
     throw new AppError(StatusCodes.UNAUTHORIZED, 'Invalid Firebase token');

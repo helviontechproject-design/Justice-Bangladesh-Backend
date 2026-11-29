@@ -50,22 +50,29 @@ const createAppointment = async (
     throw new AppError(StatusCodes.NOT_FOUND, "Lawyer not found");
   }
 
-  // Extract date & time properly
-  const appointmentDate = new Date(payload.appointmentDate!);
-  const selectedTime = payload.selectedTime;
+  // Extract date & time properly in local time
+  const dateStr = String(payload.appointmentDate || '').slice(0, 10);
+  const [yr, mo, dy] = dateStr.split('-').map(Number);
+  const appointmentDate =
+    yr && mo && dy ? new Date(yr, mo - 1, dy) : new Date(payload.appointmentDate!);
+  const selectedTime = (payload.selectedTime || '').trim();
   const now = new Date();
-  
-  // Validation: Minimum 2 hours advance booking
-  const minBookingTime = new Date(now.getTime() + 2 * 60 * 60 * 1000);
-  const appointmentDateTime = new Date(appointmentDate);
-  const [hours, minutes] = selectedTime!.replace(/[AP]M/, '').split(':').map(Number);
-  const isPM = selectedTime!.includes('PM');
-  appointmentDateTime.setHours(isPM && hours !== 12 ? hours + 12 : (hours === 12 && !isPM ? 0 : hours), minutes);
-  
-  if (appointmentDateTime < minBookingTime) {
+
+  const [hours, minutes] = selectedTime.replace(/[AP]M/i, '').trim().split(':').map(Number);
+  const isPM = selectedTime.toUpperCase().includes('PM');
+  const h24 = isPM && hours !== 12 ? hours + 12 : (hours === 12 && !isPM ? 0 : hours);
+  const appointmentDateTime = new Date(
+    appointmentDate.getFullYear(),
+    appointmentDate.getMonth(),
+    appointmentDate.getDate(),
+    h24 || 0,
+    minutes || 0,
+  );
+
+  if (appointmentDateTime < now) {
     throw new AppError(
       StatusCodes.BAD_REQUEST,
-      "Appointments must be booked at least 2 hours in advance",
+      "Cannot book an appointment in the past",
     );
   }
   
@@ -98,12 +105,10 @@ const createAppointment = async (
     );
   }
 
-  const session = await mongoose.startSession();
+  const runBooking = async (session?: mongoose.ClientSession) => {
+    const sessionOpt = session ? { session } : {};
 
-  try {
-    session.startTransaction();
-
-    // Atomic check and book with session lock
+    // Atomic check and book
     const dateStart = new Date(appointmentDate);
     dateStart.setUTCHours(0, 0, 0, 0);
     const dateEnd = new Date(appointmentDate);
@@ -126,7 +131,7 @@ const createAppointment = async (
           },
         },
       },
-    }).session(session);
+    }).session(session ?? null);
 
     if (isBooked) {
       throw new AppError(
@@ -149,7 +154,7 @@ const createAppointment = async (
           },
         },
       },
-    }).session(session);
+    }).session(session ?? null);
 
     if (!availableThis) {
       throw new AppError(
@@ -177,7 +182,7 @@ const createAppointment = async (
           { "date.date": { $gte: dateStart, $lte: dateEnd } },
           { "schedules.time": selectedTime },
         ],
-        session,
+        ...sessionOpt,
       },
     );
 
@@ -197,7 +202,7 @@ const createAppointment = async (
           description: `Appointment booking for ${payload.caseType} with ${lawyer.profile_Details?.fast_name || ""} ${lawyer.profile_Details?.last_name || ""}`,
         },
       ],
-      { session },
+      sessionOpt,
     );
 
     const paymentId = payment[0]._id;
@@ -220,100 +225,124 @@ const createAppointment = async (
           payment_Status: AppointmentPaymentStatus.UNPAID,
         },
       ],
-      { session },
+      sessionOpt,
     );
 
     const appointmentId = appointment[0]._id;
 
-    await Payment.findByIdAndUpdate(paymentId, { appointmentId }, { session });
+    await Payment.findByIdAndUpdate(paymentId, { appointmentId }, sessionOpt);
 
-    // update lawyer profile to plus appointments_Count
-    const lawyerProfile = await LawyerProfileModel.findByIdAndUpdate(
+    await LawyerProfileModel.findByIdAndUpdate(
       payload.lawyerId,
       {
         $inc: { appointments_Count: 1 },
       },
-      { session },
+      sessionOpt,
     );
 
-    // PayStation payment init
-    const orderId = `APT-${transactionId}`;
-    let paymentURL: string | null = null;
+    return { appointmentId, payment: payment[0], transactionId };
+  };
 
-    try {
-      // Get client details for PayStation
-      const clientProfile = await ClientProfileModel.findById(payload.clientId);
-      const lawyerProfile = await LawyerProfileModel.findById(payload.lawyerId);
+  let bookingResult: { appointmentId: any; payment: any; transactionId: string };
 
-      if (!clientProfile || !lawyerProfile) {
-        throw new AppError(StatusCodes.NOT_FOUND, 'Client or Lawyer profile not found');
-      }
-
-      const userAddress =
-        clientProfile.profileInfo.street_address || 
-        clientProfile.profileInfo.district || 
-        'Bangladesh';
-      const userEmail = clientProfile.profileInfo.email || 'demo@gmail.com';
-      const userPhoneNumber = clientProfile.profileInfo.phone;
-      const userName =
-        `${clientProfile.profileInfo.fast_name || ''} ${clientProfile.profileInfo.last_name || ''}`.trim() || 'Client';
-
-      const paystationPayload = {
-        invoice_number: transactionId,
-        currency: 'BDT',
-        payment_amount: payment[0].amount,
-        reference: `Appointment-${appointmentId}`,
-        cust_name: userName,
-        cust_phone: userPhoneNumber,
-        cust_email: userEmail,
-        cust_address: userAddress,
-        callback_url: `https://app.justicebangladesh.com/payment/callback?txn=${transactionId}`,
-        checkout_items: `Lawyer Consultation - ${lawyerProfile.profile_Details?.fast_name || ''} ${lawyerProfile.profile_Details?.last_name || ''}`,
-      };
-
-      console.log('💳 Initiating PayStation payment:', transactionId);
-
-      const paystationPayment = await PayStationService.initiatePayment(paystationPayload);
-      paymentURL = paystationPayment?.payment_url || null;
-
-      console.log('✅ PayStation payment URL generated:', paymentURL);
-    } catch (error) {
-      console.error('❌ PayStation payment initiation failed:', error);
-      // Continue without payment URL - user can retry later
-      paymentURL = null;
-    }
-
-    await session.commitTransaction();
-    session.endSession();
-
-    // Notify lawyer about new appointment request
-    try {
-      const populatedAppointment = await Appointment.findById(appointmentId)
-        .populate("clientId", "profileInfo")
-        .populate("lawyerId", "profile_Details");
-
-      if (populatedAppointment) {
-        await NotificationHelper.notifyAppointmentCreated(populatedAppointment);
-      }
-    } catch (error) {
-      console.error("Error sending appointment notification:", error);
-    }
-
-    return {
-      appointmentId,
-      paymentUrl: paymentURL,
-      transactionId: payment[0].transactionId,
-    };
-  } catch (error) {
-    if (session.inTransaction()) {
-      await session.abortTransaction();
-    }
-    session.endSession();
-    throw new AppError(
-      StatusCodes.INTERNAL_SERVER_ERROR,
-      `Failed to create appointment: ${error}`,
-    );
+  // Detect replica set; standalone MongoDB does not support multi-document transactions
+  let useTransaction = false;
+  try {
+    const topoType = (mongoose.connection as any)?.client?.topology?.s?.description?.type;
+    useTransaction = typeof topoType === 'string' && (topoType.includes('ReplicaSet') || topoType === 'Sharded');
+  } catch {
+    useTransaction = false;
   }
+
+  if (useTransaction) {
+    const session = await mongoose.startSession();
+    try {
+      session.startTransaction();
+      bookingResult = await runBooking(session);
+      await session.commitTransaction();
+      session.endSession();
+    } catch (error) {
+      if (session.inTransaction()) {
+        await session.abortTransaction();
+      }
+      session.endSession();
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        StatusCodes.INTERNAL_SERVER_ERROR,
+        `Failed to create appointment: ${error}`,
+      );
+    }
+  } else {
+    try {
+      bookingResult = await runBooking();
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        StatusCodes.INTERNAL_SERVER_ERROR,
+        `Failed to create appointment: ${error}`,
+      );
+    }
+  }
+
+  const { appointmentId, payment, transactionId } = bookingResult;
+
+  // PayStation payment init
+  let paymentURL: string | null = null;
+  try {
+    const clientProfile = client;
+    const lawyerProfile = lawyer;
+
+    const userAddress =
+      clientProfile.profileInfo?.street_address ||
+      clientProfile.profileInfo?.district ||
+      'Bangladesh';
+    const userEmail = clientProfile.profileInfo?.email || 'demo@gmail.com';
+    const userPhoneNumber = clientProfile.profileInfo?.phone || '01700000000';
+    const userName =
+      `${clientProfile.profileInfo?.fast_name || ''} ${clientProfile.profileInfo?.last_name || ''}`.trim() || 'Client';
+
+    const paystationPayload = {
+      invoice_number: transactionId,
+      currency: 'BDT',
+      payment_amount: payment.amount,
+      reference: `Appointment-${appointmentId}`,
+      cust_name: userName,
+      cust_phone: userPhoneNumber,
+      cust_email: userEmail,
+      cust_address: userAddress,
+      callback_url: `https://app.justicebangladesh.com/payment/callback?txn=${transactionId}`,
+      checkout_items: `Lawyer Consultation - ${lawyerProfile.profile_Details?.fast_name || ''} ${lawyerProfile.profile_Details?.last_name || ''}`,
+    };
+
+    console.log('💳 Initiating PayStation payment:', transactionId);
+
+    const paystationPayment = await PayStationService.initiatePayment(paystationPayload);
+    paymentURL = paystationPayment?.payment_url || null;
+
+    console.log('✅ PayStation payment URL generated:', paymentURL);
+  } catch (error) {
+    console.error('❌ PayStation payment initiation failed:', error);
+    paymentURL = null;
+  }
+
+  // Notify lawyer about new appointment request
+  try {
+    const populatedAppointment = await Appointment.findById(appointmentId)
+      .populate("clientId", "profileInfo")
+      .populate("lawyerId", "profile_Details");
+
+    if (populatedAppointment) {
+      await NotificationHelper.notifyAppointmentCreated(populatedAppointment);
+    }
+  } catch (error) {
+    console.error("Error sending appointment notification:", error);
+  }
+
+  return {
+    appointmentId,
+    paymentUrl: paymentURL,
+    transactionId: payment.transactionId,
+  };
 };
 
 const getAllAppointments = async (query: Record<string, string>) => {
@@ -542,7 +571,9 @@ const updateAppointmentStatus = async (
     userId: decodedUser.userId,
   });
 
-  if (lawyer && appointment.lawyerId.equals(lawyer._id)) {
+  if (decodedUser.role === ERole.SUPER_ADMIN) {
+    // Super admin can update appointment status directly
+  } else if (lawyer && appointment.lawyerId.equals(lawyer._id)) {
     // Lawyer can confirm, reject, or complete
     if (
       ![

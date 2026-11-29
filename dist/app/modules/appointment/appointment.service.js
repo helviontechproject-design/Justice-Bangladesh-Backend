@@ -444,7 +444,10 @@ const updateAppointmentStatus = (id, decodedUser, status, req) => __awaiter(void
     const client = yield client_model_1.ClientProfileModel.findOne({
         userId: decodedUser.userId,
     });
-    if (lawyer && appointment.lawyerId.equals(lawyer._id)) {
+    if (decodedUser.role === user_interface_1.ERole.SUPER_ADMIN) {
+        // Super admin can update appointment status directly
+    }
+    else if (lawyer && appointment.lawyerId.equals(lawyer._id)) {
         // Lawyer can confirm, reject, or complete
         if (![
             appointment_interface_1.AppointmentStatus.CONFIRMED,

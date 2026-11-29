@@ -1,5 +1,5 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import admin from 'firebase-admin';
-import { envVars } from './env';
 
 const getFirebasePrivateKey = (): string => {
   // Option 1: Base64-encoded key (recommended for Hostinger)
@@ -19,31 +19,43 @@ const getFirebasePrivateKey = (): string => {
 // Initialize Firebase Admin SDK
 try {
   const privateKey = getFirebasePrivateKey();
-  if (!privateKey.includes('BEGIN PRIVATE KEY')) {
-    throw new Error('FIREBASE_PRIVATE_KEY is missing or malformed. Set FIREBASE_PRIVATE_KEY_BASE64 in your environment.');
+  if (privateKey && privateKey.includes('BEGIN PRIVATE KEY')) {
+    const firebaseCredentials = {
+      type: 'service_account',
+      project_id: process.env.FIREBASE_PROJECT_ID,
+      private_key_id: process.env.FIREBASE_PRIVATE_KEY_ID,
+      private_key: privateKey,
+      client_email: process.env.FIREBASE_CLIENT_EMAIL,
+      client_id: process.env.FIREBASE_CLIENT_ID,
+      auth_uri: process.env.FIREBASE_AUTH_URI ?? 'https://accounts.google.com/o/oauth2/auth',
+      token_uri: process.env.FIREBASE_TOKEN_URI ?? 'https://oauth2.googleapis.com/token',
+    };
+
+    admin.initializeApp({
+      credential: admin.credential.cert(firebaseCredentials as any),
+    });
+
+    console.log('Firebase Admin SDK initialized successfully');
+  } else {
+    console.warn('⚠️  [Firebase] FIREBASE_PRIVATE_KEY is not set or malformed. Firebase Admin features are disabled in development mode.');
   }
-
-  const firebaseCredentials = {
-    type: 'service_account',
-    project_id: process.env.FIREBASE_PROJECT_ID,
-    private_key_id: process.env.FIREBASE_PRIVATE_KEY_ID,
-    private_key: privateKey,
-    client_email: process.env.FIREBASE_CLIENT_EMAIL,
-    client_id: process.env.FIREBASE_CLIENT_ID,
-    auth_uri: process.env.FIREBASE_AUTH_URI ?? 'https://accounts.google.com/o/oauth2/auth',
-    token_uri: process.env.FIREBASE_TOKEN_URI ?? 'https://oauth2.googleapis.com/token',
-  };
-
-  admin.initializeApp({
-    credential: admin.credential.cert(firebaseCredentials as any),
-  });
-
-  console.log('Firebase Admin SDK initialized successfully');
 } catch (error) {
   console.error('Firebase Admin SDK initialization error:', error);
 }
 
-// Get messaging service
-const messaging = admin.messaging();
+// Get messaging service safely
+let messaging: admin.messaging.Messaging;
+if (admin.apps.length > 0) {
+  messaging = admin.messaging();
+} else {
+  messaging = new Proxy({} as admin.messaging.Messaging, {
+    get: (_target, prop) => {
+      return async () => {
+        console.warn(`⚠️  [Firebase] Firebase Admin SDK is not initialized. Skipping messaging.${String(prop)}() call.`);
+        return { successCount: 0, failureCount: 0, responses: [] };
+      };
+    },
+  });
+}
 
 export { admin, messaging };

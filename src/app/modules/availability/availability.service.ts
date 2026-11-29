@@ -39,9 +39,31 @@ export const setAvailability = async (
   });
 
   if (existingAvailability) {
-    //  Update existing availability
-    existingAvailability.availableDates =
-      payload.availableDates || existingAvailability.availableDates;
+    // Preserve booked status for existing slots when updating availability
+    const bookedSlotKeys = new Set<string>();
+    for (const oldDate of existingAvailability.availableDates || []) {
+      const dateStr = new Date(oldDate.date).toISOString().slice(0, 10);
+      for (const s of oldDate.schedules || []) {
+        if (s.isBooked) {
+          bookedSlotKeys.add(`${dateStr}|${s.time}`);
+        }
+      }
+    }
+
+    if (Array.isArray(payload.availableDates)) {
+      existingAvailability.availableDates = payload.availableDates.map((d: any) => {
+        const dateStr = new Date(d.date).toISOString().slice(0, 10);
+        return {
+          ...d,
+          schedules: (d.schedules || []).map((s: any) => {
+            const wasBooked = bookedSlotKeys.has(`${dateStr}|${s.time}`);
+            return wasBooked
+              ? { ...s, isBooked: true, status: s.status === 'available' ? 'booked' : (s.status || 'booked') }
+              : s;
+          }),
+        };
+      });
+    }
     existingAvailability.isActive =
       payload.isActive ?? existingAvailability.isActive;
 

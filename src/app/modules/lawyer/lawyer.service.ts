@@ -12,10 +12,10 @@ import { EIsActive } from "../user/user.interface";
 
 
 const getPopularLawyers = async () => {
-  return LawyerProfileModel.find({ isPopular: true })
+  return LawyerProfileModel.find({ isPopular: true, isProfileVisible: { $ne: false } })
     .populate('userId', 'email profilePhoto isActive')
     .populate('specialties', 'title icon')
-    .select('profile_Details lawyerDetails quialification designation per_consultation_fee avarage_rating appointments_Count totalReviews isPopular isSpecial userId specialties')
+    .select('profile_Details lawyerDetails quialification designation per_consultation_fee avarage_rating appointments_Count totalReviews isPopular isSpecial isProfileVisible userId specialties')
     .sort({ avarage_rating: -1 })
     .limit(20);
 };
@@ -23,6 +23,10 @@ const getPopularLawyers = async () => {
 const getAllLawyers = async (query: Record<string, string>) => {
   // Build initial filter for categories, specialties, services
   const initialFilter: any = {};
+
+  if (query.includeHidden !== 'true') {
+    initialFilter.isProfileVisible = { $ne: false };
+  }
 
   // Handle category filtering - use string IDs since DB has strings
   if (query.categories) {
@@ -70,10 +74,11 @@ const getAllLawyers = async (query: Record<string, string>) => {
     .populate('userId', 'email profilePhoto isActive isOnline lastSeen')
     .populate('specialties', 'title')
     .populate('categories', 'name slug icon imageUrl _id')
-    .select('profile_Details lawyerDetails per_consultation_fee avarage_rating totalReviews isPopular isSpecial isOnline userId specialties categories call_fees video_fees chamber_fee chamber_duration audioCall videoConsult inPerson')
+    .select('profile_Details lawyerDetails per_consultation_fee avarage_rating totalReviews isPopular isSpecial isOnline isProfileVisible userId specialties categories call_fees video_fees chamber_fee chamber_duration audioCall videoConsult inPerson')
 
   // Remove custom filters from query object for QueryBuilder
   const queryWithoutCustomFilters = { ...query };
+  delete queryWithoutCustomFilters.includeHidden;
   delete queryWithoutCustomFilters.categories;
   delete queryWithoutCustomFilters.specialties;
   delete queryWithoutCustomFilters.avarage_rating;
@@ -157,6 +162,32 @@ const updateLawyer = async (decodedUser: JwtPayload, lawyerId: string, payload: 
   
   if ((payload as any).chamber_duration !== undefined) {
     processedPayload.chamber_duration = parseInt((payload as any).chamber_duration) || 15;
+  }
+
+  // Sync per_consultation_fee to the lowest positive fee if fee fields were updated
+  if (
+    (payload as any).per_consultation_fee === undefined &&
+    ((payload as any).call_fees !== undefined ||
+      (payload as any).video_fees !== undefined ||
+      (payload as any).chamber_fee !== undefined)
+  ) {
+    const candidateFees: number[] = [];
+    const effectiveCallFees = (processedPayload.call_fees ?? []) as Array<{ fee?: number }>;
+    const effectiveVideoFees = (processedPayload.video_fees ?? []) as Array<{ fee?: number }>;
+    const effectiveChamberFee = processedPayload.chamber_fee ?? 0;
+
+    for (const f of effectiveCallFees) {
+      if (typeof f?.fee === 'number' && f.fee > 0) candidateFees.push(f.fee);
+    }
+    for (const f of effectiveVideoFees) {
+      if (typeof f?.fee === 'number' && f.fee > 0) candidateFees.push(f.fee);
+    }
+    if (typeof effectiveChamberFee === 'number' && effectiveChamberFee > 0) {
+      candidateFees.push(effectiveChamberFee);
+    }
+    if (candidateFees.length > 0) {
+      processedPayload.per_consultation_fee = Math.min(...candidateFees);
+    }
   }
 
   // Direct update for arrays to avoid dot-notation issues
@@ -446,6 +477,32 @@ const adminUpdateLawyer = async (lawyerId: string, payload: Partial<ILawyerProfi
   
   if ((payload as any).chamber_duration !== undefined) {
     processedPayload.chamber_duration = parseInt((payload as any).chamber_duration) || 15;
+  }
+
+  // Sync per_consultation_fee to the lowest positive fee if fee fields were updated
+  if (
+    (payload as any).per_consultation_fee === undefined &&
+    ((payload as any).call_fees !== undefined ||
+      (payload as any).video_fees !== undefined ||
+      (payload as any).chamber_fee !== undefined)
+  ) {
+    const candidateFees: number[] = [];
+    const effectiveCallFees = (processedPayload.call_fees ?? []) as Array<{ fee?: number }>;
+    const effectiveVideoFees = (processedPayload.video_fees ?? []) as Array<{ fee?: number }>;
+    const effectiveChamberFee = processedPayload.chamber_fee ?? 0;
+
+    for (const f of effectiveCallFees) {
+      if (typeof f?.fee === 'number' && f.fee > 0) candidateFees.push(f.fee);
+    }
+    for (const f of effectiveVideoFees) {
+      if (typeof f?.fee === 'number' && f.fee > 0) candidateFees.push(f.fee);
+    }
+    if (typeof effectiveChamberFee === 'number' && effectiveChamberFee > 0) {
+      candidateFees.push(effectiveChamberFee);
+    }
+    if (candidateFees.length > 0) {
+      processedPayload.per_consultation_fee = Math.min(...candidateFees);
+    }
   }
 
   // Direct update for arrays to avoid dot-notation issues

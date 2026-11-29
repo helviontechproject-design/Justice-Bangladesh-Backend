@@ -3,8 +3,8 @@ import { z } from 'zod';
 // Profile Details Schema
 const profileDetailsSchema = z.object({
   fast_name: z.string().min(1, 'First name is required').optional(),
-  last_name: z.string().min(1, 'Last name is required').optional(),
-  email: z.string().email('Invalid email format').optional(),
+  last_name: z.string().optional(),
+  email: z.string().email('Invalid email format').or(z.literal('')).optional(),
   phone: z.string().min(10, 'Phone number must be at least 10 digits').optional(),
   paypal_Email: z.string().email('Invalid PayPal email format').optional(),
   street_address: z.string().optional(),
@@ -20,6 +20,10 @@ const lawyerDetailsSchema = z.object({
   yearsOfExperience: z.number().min(0, 'Years of experience cannot be negative').optional(),
   chamber_name: z.string().optional(),
   practice_area: z.string().optional(),
+  court_districts: z.array(z.object({
+    district: z.string().optional(),
+    court: z.string().optional(),
+  })).optional(),
   bar_council_certificate: z.string().optional(),
   about_lawyer: z.string().max(1000, 'About lawyer must be less than 1000 characters').optional(),
 }).optional();
@@ -61,6 +65,7 @@ export const updateLawyerSchema = z.object({
   isSpecial: z.union([z.boolean(), z.string().transform((val) => val === 'true')]).optional(),
   isPopular: z.union([z.boolean(), z.string().transform((val) => val === 'true')]).optional(),
   isOnline: z.union([z.boolean(), z.string().transform((val) => val === 'true')]).optional(),
+  isProfileVisible: z.union([z.boolean(), z.string().transform((val) => val === 'true')]).optional(),
   inPerson: z.union([z.boolean(), z.string().transform((val) => val === 'true')]).optional(),
   videoConsult: z.union([z.boolean(), z.string().transform((val) => val === 'true')]).optional(),
   audioCall: z.union([z.boolean(), z.string().transform((val) => val === 'true')]).optional(),
@@ -75,7 +80,8 @@ export const updateLawyerSchema = z.object({
     year: z.string().optional(),
   })).optional(),
   services: z.array(z.string()).optional(),
-  categories:  z.array(z.string()).optional(),
+  categories: z.array(z.string()).optional(),
+  specialties: z.array(z.string()).optional(),
   call_fees: z.array(z.object({
     minutes: z.number().optional(),
     fee: z.number().optional(),

@@ -100,6 +100,7 @@ export interface ILawyerProfile {
   isSpecial?: boolean;
   isPopular?: boolean;
   isOnline?: boolean;
+  isProfileVisible?: boolean;
   inPerson?: boolean;
   videoConsult?: boolean;
   audioCall?: boolean;

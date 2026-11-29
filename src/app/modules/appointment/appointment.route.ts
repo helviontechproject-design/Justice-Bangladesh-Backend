@@ -57,10 +57,10 @@ router.patch(
   appointmentController.updateAppointment
 );
 
-// Update appointment status (LAWYER or CLIENT)
+// Update appointment status (LAWYER, CLIENT, or SUPER_ADMIN)
 router.patch(
   '/:id/status',
-  checkAuth(ERole.LAWYER, ERole.CLIENT),
+  checkAuth(ERole.LAWYER, ERole.CLIENT, ERole.SUPER_ADMIN),
   validateRequest(updateAppointmentStatusZod),
   appointmentController.updateAppointmentStatus
 );

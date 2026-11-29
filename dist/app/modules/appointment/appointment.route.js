@@ -21,8 +21,8 @@ router.get('/', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.SUPER_ADMIN), 
 router.get('/:id', (0, checkAuth_1.checkAuth)(...Object.values(user_interface_1.ERole)), appointment_controller_1.appointmentController.getSingleAppointment);
 // Update appointment (CLIENT only - own only)
 router.patch('/:id', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.CLIENT), (0, validateRequest_1.validateRequest)(appointment_validation_1.updateAppointmentZod), appointment_controller_1.appointmentController.updateAppointment);
-// Update appointment status (LAWYER or CLIENT)
-router.patch('/:id/status', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.LAWYER, user_interface_1.ERole.CLIENT), (0, validateRequest_1.validateRequest)(appointment_validation_1.updateAppointmentStatusZod), appointment_controller_1.appointmentController.updateAppointmentStatus);
+// Update appointment status (LAWYER, CLIENT, or SUPER_ADMIN)
+router.patch('/:id/status', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.LAWYER, user_interface_1.ERole.CLIENT, user_interface_1.ERole.SUPER_ADMIN), (0, validateRequest_1.validateRequest)(appointment_validation_1.updateAppointmentStatusZod), appointment_controller_1.appointmentController.updateAppointmentStatus);
 // Update payment status (SUPER_ADMIN only)
 router.patch('/:id/payment-status', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.SUPER_ADMIN), (0, validateRequest_1.validateRequest)(appointment_validation_1.updatePaymentStatusZod), appointment_controller_1.appointmentController.updatePaymentStatus);
 // Delete appointment (CLIENT only - own pending appointments)
