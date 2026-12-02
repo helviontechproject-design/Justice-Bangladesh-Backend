@@ -22,16 +22,19 @@ const client_model_1 = require("../client/client.model");
 const user_model_1 = require("../user/user.model");
 const user_interface_1 = require("../user/user.interface");
 const getPopularLawyers = () => __awaiter(void 0, void 0, void 0, function* () {
-    return lawyer_model_1.LawyerProfileModel.find({ isPopular: true })
+    return lawyer_model_1.LawyerProfileModel.find({ isPopular: true, isProfileVisible: { $ne: false } })
         .populate('userId', 'email profilePhoto isActive')
         .populate('specialties', 'title icon')
-        .select('profile_Details lawyerDetails quialification designation per_consultation_fee avarage_rating appointments_Count totalReviews isPopular isSpecial userId specialties')
+        .select('profile_Details lawyerDetails quialification designation per_consultation_fee avarage_rating appointments_Count totalReviews isPopular isSpecial isProfileVisible userId specialties')
         .sort({ avarage_rating: -1 })
         .limit(20);
 });
 const getAllLawyers = (query) => __awaiter(void 0, void 0, void 0, function* () {
     // Build initial filter for categories, specialties, services
     const initialFilter = {};
+    if (query.includeHidden !== 'true') {
+        initialFilter.isProfileVisible = { $ne: false };
+    }
     // Handle category filtering - use string IDs since DB has strings
     if (query.categories) {
         const categoryIds = query.categories.split(',').map(id => id.trim());
@@ -70,9 +73,10 @@ const getAllLawyers = (query) => __awaiter(void 0, void 0, void 0, function* () 
         .populate('userId', 'email profilePhoto isActive isOnline lastSeen')
         .populate('specialties', 'title')
         .populate('categories', 'name slug icon imageUrl _id')
-        .select('profile_Details lawyerDetails per_consultation_fee avarage_rating totalReviews isPopular isSpecial isOnline userId specialties categories call_fees video_fees chamber_fee chamber_duration audioCall videoConsult inPerson');
+        .select('profile_Details lawyerDetails per_consultation_fee avarage_rating totalReviews isPopular isSpecial isOnline isProfileVisible userId specialties categories call_fees video_fees chamber_fee chamber_duration audioCall videoConsult inPerson');
     // Remove custom filters from query object for QueryBuilder
     const queryWithoutCustomFilters = Object.assign({}, query);
+    delete queryWithoutCustomFilters.includeHidden;
     delete queryWithoutCustomFilters.categories;
     delete queryWithoutCustomFilters.specialties;
     delete queryWithoutCustomFilters.avarage_rating;
@@ -96,6 +100,7 @@ const getAllLawyers = (query) => __awaiter(void 0, void 0, void 0, function* () 
     };
 });
 const updateLawyer = (decodedUser, lawyerId, payload) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c;
     const lawyer = yield lawyer_model_1.LawyerProfileModel.findById(lawyerId);
     if (!decodedUser.userId) {
         throw new AppError_1.default(http_status_codes_1.StatusCodes.UNAUTHORIZED, 'You are not authorized to perform this action');
@@ -145,6 +150,30 @@ const updateLawyer = (decodedUser, lawyerId, payload) => __awaiter(void 0, void 
     }
     if (payload.chamber_duration !== undefined) {
         processedPayload.chamber_duration = parseInt(payload.chamber_duration) || 15;
+    }
+    // Sync per_consultation_fee to the lowest positive fee if fee fields were updated
+    if (payload.per_consultation_fee === undefined &&
+        (payload.call_fees !== undefined ||
+            payload.video_fees !== undefined ||
+            payload.chamber_fee !== undefined)) {
+        const candidateFees = [];
+        const effectiveCallFees = ((_a = processedPayload.call_fees) !== null && _a !== void 0 ? _a : []);
+        const effectiveVideoFees = ((_b = processedPayload.video_fees) !== null && _b !== void 0 ? _b : []);
+        const effectiveChamberFee = (_c = processedPayload.chamber_fee) !== null && _c !== void 0 ? _c : 0;
+        for (const f of effectiveCallFees) {
+            if (typeof (f === null || f === void 0 ? void 0 : f.fee) === 'number' && f.fee > 0)
+                candidateFees.push(f.fee);
+        }
+        for (const f of effectiveVideoFees) {
+            if (typeof (f === null || f === void 0 ? void 0 : f.fee) === 'number' && f.fee > 0)
+                candidateFees.push(f.fee);
+        }
+        if (typeof effectiveChamberFee === 'number' && effectiveChamberFee > 0) {
+            candidateFees.push(effectiveChamberFee);
+        }
+        if (candidateFees.length > 0) {
+            processedPayload.per_consultation_fee = Math.min(...candidateFees);
+        }
     }
     // Direct update for arrays to avoid dot-notation issues
     const directUpdates = {};
@@ -329,6 +358,7 @@ const adminDeleteLawyer = (lawyerId) => __awaiter(void 0, void 0, void 0, functi
     return { deleted: true };
 });
 const adminUpdateLawyer = (lawyerId, payload) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a, _b, _c;
     const profile = yield lawyer_model_1.LawyerProfileModel.findById(lawyerId);
     if (!profile)
         throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, 'Lawyer not found');
@@ -344,7 +374,7 @@ const adminUpdateLawyer = (lawyerId, payload) => __awaiter(void 0, void 0, void 
             try {
                 processedPayload.call_fees = JSON.parse(callFees);
             }
-            catch (_a) {
+            catch (_d) {
                 processedPayload.call_fees = [];
             }
         }
@@ -367,7 +397,7 @@ const adminUpdateLawyer = (lawyerId, payload) => __awaiter(void 0, void 0, void 
             try {
                 processedPayload.video_fees = JSON.parse(videoFees);
             }
-            catch (_b) {
+            catch (_e) {
                 processedPayload.video_fees = [];
             }
         }
@@ -389,6 +419,30 @@ const adminUpdateLawyer = (lawyerId, payload) => __awaiter(void 0, void 0, void 
     }
     if (payload.chamber_duration !== undefined) {
         processedPayload.chamber_duration = parseInt(payload.chamber_duration) || 15;
+    }
+    // Sync per_consultation_fee to the lowest positive fee if fee fields were updated
+    if (payload.per_consultation_fee === undefined &&
+        (payload.call_fees !== undefined ||
+            payload.video_fees !== undefined ||
+            payload.chamber_fee !== undefined)) {
+        const candidateFees = [];
+        const effectiveCallFees = ((_a = processedPayload.call_fees) !== null && _a !== void 0 ? _a : []);
+        const effectiveVideoFees = ((_b = processedPayload.video_fees) !== null && _b !== void 0 ? _b : []);
+        const effectiveChamberFee = (_c = processedPayload.chamber_fee) !== null && _c !== void 0 ? _c : 0;
+        for (const f of effectiveCallFees) {
+            if (typeof (f === null || f === void 0 ? void 0 : f.fee) === 'number' && f.fee > 0)
+                candidateFees.push(f.fee);
+        }
+        for (const f of effectiveVideoFees) {
+            if (typeof (f === null || f === void 0 ? void 0 : f.fee) === 'number' && f.fee > 0)
+                candidateFees.push(f.fee);
+        }
+        if (typeof effectiveChamberFee === 'number' && effectiveChamberFee > 0) {
+            candidateFees.push(effectiveChamberFee);
+        }
+        if (candidateFees.length > 0) {
+            processedPayload.per_consultation_fee = Math.min(...candidateFees);
+        }
     }
     // Direct update for arrays to avoid dot-notation issues
     const directUpdates = {};

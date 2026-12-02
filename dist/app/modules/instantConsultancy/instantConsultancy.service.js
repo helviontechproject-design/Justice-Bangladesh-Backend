@@ -418,23 +418,58 @@ const adminGetAll = () => __awaiter(void 0, void 0, void 0, function* () {
 });
 // ── Item CRUD ──────────────────────────────────────────────────────────────
 const createItem = (payload) => __awaiter(void 0, void 0, void 0, function* () {
-    return instantConsultancy_model_1.InstantConsultancyItemModel.create(payload);
+    let order = payload.order;
+    if (order === undefined || order === null || Number.isNaN(Number(order))) {
+        const count = yield instantConsultancy_model_1.InstantConsultancyItemModel.countDocuments();
+        order = count + 1;
+    }
+    return instantConsultancy_model_1.InstantConsultancyItemModel.create(Object.assign(Object.assign({}, payload), { order: Number(order) }));
 });
+const sortItemsByOrder = (list) => {
+    return [...list].sort((a, b) => {
+        const oa = typeof a.order === 'number' ? a.order : 9999;
+        const ob = typeof b.order === 'number' ? b.order : 9999;
+        if (oa !== ob)
+            return oa - ob;
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return ta - tb;
+    });
+};
 const getItems = () => __awaiter(void 0, void 0, void 0, function* () {
-    return instantConsultancy_model_1.InstantConsultancyItemModel.find({ isActive: true })
+    const items = yield instantConsultancy_model_1.InstantConsultancyItemModel.find({ isActive: true })
         .populate('categoryId', 'name')
-        .sort({ isFeatured: -1, createdAt: -1 });
+        .lean();
+    return sortItemsByOrder(items);
 });
 const getAllItems = () => __awaiter(void 0, void 0, void 0, function* () {
-    return instantConsultancy_model_1.InstantConsultancyItemModel.find()
+    const items = yield instantConsultancy_model_1.InstantConsultancyItemModel.find()
         .populate('categoryId', 'name')
-        .sort({ createdAt: -1 });
+        .lean();
+    return sortItemsByOrder(items);
 });
 const updateItem = (id, payload) => __awaiter(void 0, void 0, void 0, function* () {
-    const item = yield instantConsultancy_model_1.InstantConsultancyItemModel.findByIdAndUpdate(id, payload, { new: true }).populate('categoryId', 'name');
+    const cleanPayload = Object.assign({}, payload);
+    if (cleanPayload.order !== undefined) {
+        cleanPayload.order = Number(cleanPayload.order);
+    }
+    const item = yield instantConsultancy_model_1.InstantConsultancyItemModel.findByIdAndUpdate(id, cleanPayload, { new: true }).populate('categoryId', 'name');
     if (!item)
         throw new AppError_1.default(http_status_codes_1.StatusCodes.NOT_FOUND, 'Item not found');
     return item;
+});
+const reorderItems = (items) => __awaiter(void 0, void 0, void 0, function* () {
+    if (!Array.isArray(items) || items.length === 0) {
+        throw new AppError_1.default(http_status_codes_1.StatusCodes.BAD_REQUEST, 'Items array is required');
+    }
+    const ops = items.map((entry) => ({
+        updateOne: {
+            filter: { _id: new mongoose_1.Types.ObjectId(entry.id) },
+            update: { $set: { order: Number(entry.order) } },
+        },
+    }));
+    yield instantConsultancy_model_1.InstantConsultancyItemModel.bulkWrite(ops);
+    return getAllItems();
 });
 const deleteItem = (id) => __awaiter(void 0, void 0, void 0, function* () {
     const item = yield instantConsultancy_model_1.InstantConsultancyItemModel.findByIdAndDelete(id);
@@ -493,6 +528,7 @@ exports.instantConsultancyService = {
     getItems,
     getAllItems,
     updateItem,
+    reorderItems,
     deleteItem,
     verifyPaymentCallback, // ← ADD: Verify payment callback from PayStation
 };

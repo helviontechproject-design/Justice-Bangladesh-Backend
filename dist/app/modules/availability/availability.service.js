@@ -42,9 +42,26 @@ const setAvailability = (decodedUser, payload) => __awaiter(void 0, void 0, void
         month: payload.month,
     });
     if (existingAvailability) {
-        //  Update existing availability
-        existingAvailability.availableDates =
-            payload.availableDates || existingAvailability.availableDates;
+        // Preserve booked status for existing slots when updating availability
+        const bookedSlotKeys = new Set();
+        for (const oldDate of existingAvailability.availableDates || []) {
+            const dateStr = new Date(oldDate.date).toISOString().slice(0, 10);
+            for (const s of oldDate.schedules || []) {
+                if (s.isBooked) {
+                    bookedSlotKeys.add(`${dateStr}|${s.time}`);
+                }
+            }
+        }
+        if (Array.isArray(payload.availableDates)) {
+            existingAvailability.availableDates = payload.availableDates.map((d) => {
+                const dateStr = new Date(d.date).toISOString().slice(0, 10);
+                return Object.assign(Object.assign({}, d), { schedules: (d.schedules || []).map((s) => {
+                        const wasBooked = bookedSlotKeys.has(`${dateStr}|${s.time}`);
+                        return wasBooked
+                            ? Object.assign(Object.assign({}, s), { isBooked: true, status: s.status === 'available' ? 'booked' : (s.status || 'booked') }) : s;
+                    }) });
+            });
+        }
         existingAvailability.isActive =
             (_a = payload.isActive) !== null && _a !== void 0 ? _a : existingAvailability.isActive;
         yield existingAvailability.save();

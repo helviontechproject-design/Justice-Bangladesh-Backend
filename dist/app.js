@@ -50,7 +50,7 @@ const allowedOrigins = [
     process.env.ADMIN_URL,
     ...env_1.envVars.CORS_ORIGINS,
 ].filter(Boolean);
-app.use((0, cors_1.default)({
+const corsOptions = {
     origin: (origin, callback) => {
         // Allow requests with no origin (mobile apps, Postman, curl)
         if (!origin || allowedOrigins.includes(origin)) {
@@ -61,7 +61,11 @@ app.use((0, cors_1.default)({
         }
     },
     credentials: true,
-}));
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
+};
+app.use((0, cors_1.default)(corsOptions));
+app.options('*', (0, cors_1.default)(corsOptions));
 app.use((0, express_session_1.default)({
     store: sessionStore,
     secret: env_1.envVars.EXPRESS_SESSION,

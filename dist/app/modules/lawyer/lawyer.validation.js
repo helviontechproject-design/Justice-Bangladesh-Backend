@@ -5,8 +5,8 @@ const zod_1 = require("zod");
 // Profile Details Schema
 const profileDetailsSchema = zod_1.z.object({
     fast_name: zod_1.z.string().min(1, 'First name is required').optional(),
-    last_name: zod_1.z.string().min(1, 'Last name is required').optional(),
-    email: zod_1.z.string().email('Invalid email format').optional(),
+    last_name: zod_1.z.string().optional(),
+    email: zod_1.z.string().email('Invalid email format').or(zod_1.z.literal('')).optional(),
     phone: zod_1.z.string().min(10, 'Phone number must be at least 10 digits').optional(),
     paypal_Email: zod_1.z.string().email('Invalid PayPal email format').optional(),
     street_address: zod_1.z.string().optional(),
@@ -21,6 +21,10 @@ const lawyerDetailsSchema = zod_1.z.object({
     yearsOfExperience: zod_1.z.number().min(0, 'Years of experience cannot be negative').optional(),
     chamber_name: zod_1.z.string().optional(),
     practice_area: zod_1.z.string().optional(),
+    court_districts: zod_1.z.array(zod_1.z.object({
+        district: zod_1.z.string().optional(),
+        court: zod_1.z.string().optional(),
+    })).optional(),
     bar_council_certificate: zod_1.z.string().optional(),
     about_lawyer: zod_1.z.string().max(1000, 'About lawyer must be less than 1000 characters').optional(),
 }).optional();
@@ -58,6 +62,7 @@ exports.updateLawyerSchema = zod_1.z.object({
     isSpecial: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string().transform((val) => val === 'true')]).optional(),
     isPopular: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string().transform((val) => val === 'true')]).optional(),
     isOnline: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string().transform((val) => val === 'true')]).optional(),
+    isProfileVisible: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string().transform((val) => val === 'true')]).optional(),
     inPerson: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string().transform((val) => val === 'true')]).optional(),
     videoConsult: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string().transform((val) => val === 'true')]).optional(),
     audioCall: zod_1.z.union([zod_1.z.boolean(), zod_1.z.string().transform((val) => val === 'true')]).optional(),
@@ -73,6 +78,7 @@ exports.updateLawyerSchema = zod_1.z.object({
     })).optional(),
     services: zod_1.z.array(zod_1.z.string()).optional(),
     categories: zod_1.z.array(zod_1.z.string()).optional(),
+    specialties: zod_1.z.array(zod_1.z.string()).optional(),
     call_fees: zod_1.z.array(zod_1.z.object({
         minutes: zod_1.z.number().optional(),
         fee: zod_1.z.number().optional(),

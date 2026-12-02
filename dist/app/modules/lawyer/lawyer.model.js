@@ -95,6 +95,7 @@ const LawyerProfileSchema = new mongoose_1.Schema({
     isSpecial: { type: Boolean, default: false },
     isPopular: { type: Boolean, default: false },
     isOnline: { type: Boolean, default: false },
+    isProfileVisible: { type: Boolean, default: true },
     inPerson: { type: Boolean, default: false },
     videoConsult: { type: Boolean, default: false },
     audioCall: { type: Boolean, default: false },

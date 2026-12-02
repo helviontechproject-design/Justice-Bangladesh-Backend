@@ -37,5 +37,6 @@ const instantConsultancyItemSchema = new mongoose_1.Schema({
     imageUrl: { type: String },
     isActive: { type: Boolean, default: true },
     isFeatured: { type: Boolean, default: false },
+    order: { type: Number, default: 9999 },
 }, { timestamps: true });
 exports.InstantConsultancyItemModel = (0, mongoose_1.model)('InstantConsultancyItem', instantConsultancyItemSchema);

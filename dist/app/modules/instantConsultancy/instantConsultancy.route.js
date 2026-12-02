@@ -31,6 +31,7 @@ router.get('/items', instantConsultancy_controller_1.instantConsultancyControlle
 // Admin: item CRUD
 router.get('/admin/items', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.SUPER_ADMIN), instantConsultancy_controller_1.instantConsultancyController.getAllItems);
 router.post('/admin/items', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.SUPER_ADMIN), instantConsultancy_controller_1.instantConsultancyController.createItem);
+router.patch('/admin/items/reorder', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.SUPER_ADMIN), instantConsultancy_controller_1.instantConsultancyController.reorderItems);
 router.patch('/admin/items/:id', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.SUPER_ADMIN), instantConsultancy_controller_1.instantConsultancyController.updateItem);
 router.delete('/admin/items/:id', (0, checkAuth_1.checkAuth)(user_interface_1.ERole.SUPER_ADMIN), instantConsultancy_controller_1.instantConsultancyController.deleteItem);
 exports.instantConsultancyRoute = router;

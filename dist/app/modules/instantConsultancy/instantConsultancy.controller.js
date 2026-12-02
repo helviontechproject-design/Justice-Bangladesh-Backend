@@ -86,6 +86,10 @@ const updateItem = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, 
     const result = yield instantConsultancy_service_1.instantConsultancyService.updateItem(req.params.id, req.body);
     (0, sendResponse_1.default)(res, { success: true, statusCode: http_status_codes_1.StatusCodes.OK, message: 'Item updated', data: result });
 }));
+const reorderItems = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    const result = yield instantConsultancy_service_1.instantConsultancyService.reorderItems(req.body.items);
+    (0, sendResponse_1.default)(res, { success: true, statusCode: http_status_codes_1.StatusCodes.OK, message: 'Items reordered', data: result });
+}));
 const deleteItem = (0, catchAsync_1.catchAsync)((req, res) => __awaiter(void 0, void 0, void 0, function* () {
     const result = yield instantConsultancy_service_1.instantConsultancyService.deleteItem(req.params.id);
     (0, sendResponse_1.default)(res, { success: true, statusCode: http_status_codes_1.StatusCodes.OK, message: 'Item deleted', data: result });
@@ -134,5 +138,6 @@ exports.instantConsultancyController = {
     getItems,
     getAllItems,
     updateItem,
+    reorderItems,
     deleteItem,
 };
