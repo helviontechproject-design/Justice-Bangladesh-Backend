@@ -65,7 +65,7 @@ const corsOptions = {
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
 };
 app.use((0, cors_1.default)(corsOptions));
-app.options('*', (0, cors_1.default)(corsOptions));
+app.options('/{*path}', (0, cors_1.default)(corsOptions));
 app.use((0, express_session_1.default)({
     store: sessionStore,
     secret: env_1.envVars.EXPRESS_SESSION,
