@@ -90,6 +90,11 @@ const updateItem = catchAsync(async (req: Request, res: Response) => {
   sendResponse(res, { success: true, statusCode: StatusCodes.OK, message: 'Item updated', data: result });
 });
 
+const reorderItems = catchAsync(async (req: Request, res: Response) => {
+  const result = await instantConsultancyService.reorderItems(req.body.items);
+  sendResponse(res, { success: true, statusCode: StatusCodes.OK, message: 'Items reordered', data: result });
+});
+
 const deleteItem = catchAsync(async (req: Request, res: Response) => {
   const result = await instantConsultancyService.deleteItem(req.params.id);
   sendResponse(res, { success: true, statusCode: StatusCodes.OK, message: 'Item deleted', data: result });
@@ -141,5 +146,6 @@ export const instantConsultancyController = {
   getItems,
   getAllItems,
   updateItem,
+  reorderItems,
   deleteItem,
 };

@@ -25,6 +25,7 @@ export interface IInstantConsultancyItem extends Document {
   imageUrl?: string;
   isActive: boolean;
   isFeatured: boolean;
+  order: number;
   createdAt: Date;
   updatedAt: Date;
 }

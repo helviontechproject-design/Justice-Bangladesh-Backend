@@ -52,6 +52,7 @@ const instantConsultancyItemSchema = new Schema<IInstantConsultancyItem>(
     imageUrl: { type: String },
     isActive: { type: Boolean, default: true },
     isFeatured: { type: Boolean, default: false },
+    order: { type: Number, default: 9999 },
   },
   { timestamps: true }
 );
